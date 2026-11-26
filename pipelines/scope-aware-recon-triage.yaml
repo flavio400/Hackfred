@@ -1,0 +1,127 @@
+name: "scope-aware-recon-triage"
+description: >
+  Bootstrap deterministico: enumerazione subdomain + OSINT storico in parallelo,
+  probing HTTP, deep-dive (port scan + nuclei) sugli host vivi, triage via agent
+  LLM, e solo alla fine fuzzing attivo (dirsearch/katana) con approvazione
+  esplicita per ogni host. Pensato per girare come bootstrap di ogni hunt.
+version: 1
+trigger: hunt_start
+tags: [recon, triage, web]
+variables:
+  wordlist: "/usr/share/wordlists/dirb/common.txt"
+on_error: continue
+timeout_seconds: 5400
+steps:
+  - id: subdomains
+    type: tool
+    description: "Enumerazione subdomain primaria"
+    tool_name: run_subdomain_enum
+    args: { domain: "{target_host}" }
+    on_failure: continue
+    timeout_seconds: 600
+    extract:
+      hosts: "output.subdomains"
+
+  - id: osint_parallel
+    type: parallel
+    description: "Fonti OSINT indipendenti: non bloccano l'una l'altra né il resto"
+    on_failure: continue
+    parallel:
+      - id: historical_urls
+        type: tool
+        tool_name: run_gau
+        args: { domains: ["{target_host}"] }
+        on_failure: continue
+        timeout_seconds: 300
+        extract:
+          gau_urls: "output.urls"
+      - id: wayback_urls
+        type: tool
+        tool_name: run_waymore
+        args: { input_target: "{target_host}" }
+        on_failure: continue
+        timeout_seconds: 300
+        extract:
+          wayback_urls: "output.urls"
+
+  - id: probe_alive
+    type: tool
+    description: "Probing HTTP di tutti gli host scoperti da subdomains"
+    tool_name: run_httpx_probe
+    args: { targets: "{var:hosts}" }
+    on_failure: continue
+    timeout_seconds: 300
+    extract:
+      alive: "output.alive"
+
+  - id: deep_dive
+    type: loop
+    description: "Port scan + nuclei per ogni host vivo, saltato se nessun host è vivo"
+    over: "{var:alive}"
+    as: host
+    max_iterations: 25
+    collect: deep_results
+    collect_value: "{step:vulns.output.result}"
+    cond:
+      skip_if: "{var:alive} == []"
+    steps:
+      - id: ports
+        type: tool
+        tool_name: run_naabu
+        args: { host: "{loop.item}" }
+        on_failure: continue
+        timeout_seconds: 180
+        rate_limit_seconds: 1
+      - id: vulns
+        type: tool
+        tool_name: run_nuclei
+        args: { target: "{loop.item}" }
+        on_failure: continue
+        timeout_seconds: 900
+        rate_limit_seconds: 2
+
+  - id: triage
+    type: agent
+    description: "L'agente di analisi riassume i risultati e propone una priorità"
+    agent_role: analysis
+    prompt: >
+      Analizza questi risultati di recon/port-scan/nuclei su {target_host}:
+      {var:deep_results}
+      Elenca gli host più promettenti in ordine di priorità e il motivo,
+      in italiano, max 10 righe.
+    on_failure: continue
+    extract:
+      triage_summary: "output.content"
+
+  - id: notify_triage
+    type: notify
+    message: "Triage {pipeline} su {target_host}: {var:triage_summary}"
+
+  - id: active_followup
+    type: loop
+    description: >
+      Fuzzing attivo (dirsearch + katana) host per host, SOLO dopo approvazione
+      esplicita dell'operatore per ciascun host: la pipeline non lancia nulla
+      di aggressivo senza intervento umano.
+    over: "{var:alive}"
+    as: host
+    max_iterations: 25
+    cond:
+      skip_if: "{var:alive} == []"
+    steps:
+      - id: dirfuzz
+        type: tool
+        description: "Dirsearch attivo su {loop.item}"
+        tool_name: run_dirsearch
+        args: { url: "{loop.item}", wordlist: "{var:wordlist}" }
+        gate: approval
+        on_failure: continue
+        timeout_seconds: 900
+      - id: crawl
+        type: tool
+        description: "Crawling attivo su {loop.item}"
+        tool_name: run_katana
+        args: { url: "{loop.item}" }
+        gate: approval
+        on_failure: continue
+        timeout_seconds: 600

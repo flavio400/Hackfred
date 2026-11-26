@@ -1,0 +1,23 @@
+name: "hello-pipeline"
+description: "Pipeline di esempio: notifica, trasformazione e asserzione"
+version: 1
+trigger: on_demand
+tags: [example]
+variables:
+  greeting: "ciao"
+on_error: stop
+steps:
+  - id: notify_start
+    type: notify
+    message: "{var:greeting} da {pipeline} su {target_host}"
+  - id: set_url
+    type: transform
+    set_var: base_url
+    value: "{target}"
+  - id: check_target
+    type: assert
+    condition: "{var:base_url} != ''"
+    message: "serve un target per eseguire la pipeline"
+  - id: done
+    type: notify
+    message: "Fine: {var:base_url}"

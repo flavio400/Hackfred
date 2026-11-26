@@ -1,0 +1,14 @@
+.venv/
+.venv2/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.local
+backend/app/storage/
+backend/storage/
+*.db
+*.db-wal
+*.db-shm
+backend-logs/
+*.log

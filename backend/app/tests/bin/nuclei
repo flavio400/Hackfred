@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Stub deterministico di nuclei per i test tool-backed (nessuna rete reale).
+printf '%s\n' '{"template-id":"git-config","info":{"name":"git config exposure"},"matched-at":"https://victim.example.test/.git/config"}'
+exit 0

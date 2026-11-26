@@ -1,0 +1,1 @@
+"""Pacchetto MCP di Hackfred: tool dichiarativi in YAML + moduli Python opzionali."""

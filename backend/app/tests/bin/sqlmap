@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Stub deterministico di sqlmap per i test tool-backed (nessuna rete reale).
+# - con --sleep N: dorme N secondi (timeout/kill switch)
+# - con -u URL: stampa un output "injectable" nel formato atteso dal parser
+# - altrimenti: errore sqlmap (exit 1)
+set -u
+sleep_for=""
+has_url=0
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--sleep" ]; then sleep_for="$arg"; fi
+  if [ "$arg" = "-u" ] || [ "$arg" = "--url" ]; then has_url=1; fi
+  prev="$arg"
+done
+if [ -n "$sleep_for" ]; then
+  sleep "$sleep_for"
+fi
+if [ "$has_url" -eq 1 ]; then
+  cat <<'OUT'
+sqlmap identified the following injection point(s) with a total of 47 HTTP(s) requests:
+
+Parameter: id (GET)
+    Type: boolean-based blind
+    Title: AND boolean-based blind - WHERE or HAVING clause
+    Payload: id=1 AND 1=1
+
+    Type: error-based
+    Title: MySQL >= 5.0 AND error-based
+
+back-end DBMS: MySQL >= 5.0.12 (MariaDB fork)
+OUT
+  exit 0
+fi
+echo "sqlmap: missing target URL" >&2
+exit 1

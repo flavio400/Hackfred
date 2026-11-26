@@ -1,0 +1,98 @@
+name: "idor-bac-diff-hunter"
+description: >
+  Sweep differenziale su un range di object-id: per ciascun id confronta la
+  risposta ottenuta col cookie "owner" e quella ottenuta col cookie
+  "attaccante" sullo stesso endpoint. Se le due risposte sono troppo simili
+  (stesso status / alta similarity) segnala un possibile IDOR/BAC. Alla fine,
+  solo se emergono candidati, propone una conferma attiva gated da approvazione.
+version: 1
+trigger: on_demand
+tags: [bac, idor, authz, web]
+variables:
+  base_url: "https://{target_host}/api/v1/orders"
+  object_ids: [1, 2, 3, 4, 5, 100, 101, 999]
+  owner_cookie: "session=CHANGE_ME_OWNER"
+  attacker_cookie: "session=CHANGE_ME_ATTACKER"
+  similarity_threshold: 0.85
+on_error: continue
+timeout_seconds: 3600
+steps:
+  - id: idor_sweep
+    type: loop
+    description: "Confronto owner vs attaccante per ogni object id"
+    over: "{var:object_ids}"
+    as: oid
+    max_iterations: 500
+    collect: diffs
+    collect_value: "{step:diff.output.result}"
+    steps:
+      - id: diff
+        type: tool
+        tool_name: diff_requests
+        # NB: adattare i campi di baseline/variant alla firma reale del tool
+        # (qui si assume che il tool esegua entrambe le richieste e restituisca
+        # un confronto status/body: same_status, similarity, diff_summary).
+        args:
+          baseline:
+            url: "{var:base_url}/{loop.item}"
+            method: "GET"
+            headers: { Cookie: "{var:owner_cookie}" }
+          variant:
+            url: "{var:base_url}/{loop.item}"
+            method: "GET"
+            headers: { Cookie: "{var:attacker_cookie}" }
+        on_failure: continue
+        timeout_seconds: 60
+        rate_limit_seconds: 1
+        extract:
+          same_status: "output.result.same_status"
+          similarity: "output.result.similarity"
+
+      - id: flag_anomaly
+        type: assert
+        description: "Fallisce (ma non blocca la pipeline) se la risposta dell'attaccante è troppo simile a quella dell'owner"
+        condition: "{var:similarity} >= {var:similarity_threshold}"
+        message: "Possibile IDOR/BAC sull'oggetto {loop.item}: similarity {var:similarity} >= soglia"
+        on_failure: continue
+
+  - id: idor_report
+    type: agent
+    description: "Riassume quali object id sono stati segnalati come anomali"
+    agent_role: curation
+    prompt: >
+      Questi sono i risultati del confronto differenziale owner/attaccante
+      su {var:base_url} per gli id {var:object_ids}:
+      {var:diffs}
+      Elenca solo gli id con indicazione concreta di accesso non autorizzato,
+      spiegando perché in una riga ciascuno. Se nessuno è concreto, dillo chiaramente.
+    on_failure: continue
+    extract:
+      idor_summary: "output.content"
+
+  - id: notify_summary
+    type: notify
+    message: "IDOR/BAC sweep su {var:base_url}: {var:idor_summary}"
+
+  - id: confirm_candidates
+    type: condition
+    description: "Solo se l'agente ha prodotto un riassunto non vuoto, propone una conferma attiva gated"
+    if: "{var:idor_summary} != ''"
+    then:
+      - id: confirm_notify
+        type: notify
+        message: "Candidati IDOR trovati: richiesta approvazione per conferma attiva (lettura, nessuna scrittura/distruzione)."
+      - id: confirm_probe
+        type: tool
+        description: "Richiesta di conferma, ESPLICITAMENTE gated: non parte senza operatore"
+        tool_name: send_crafted_request
+        args:
+          url: "{var:base_url}/{var:object_ids}"
+          method: "GET"
+          headers: { Cookie: "{var:attacker_cookie}" }
+        gate: approval
+        on_failure: continue
+        timeout_seconds: 60
+    else:
+      - id: no_findings
+        type: notify
+        message: "Nessun IDOR/BAC concreto rilevato in questo sweep."

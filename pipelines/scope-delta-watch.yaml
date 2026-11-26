@@ -1,0 +1,124 @@
+name: "scope-delta-watch"
+description: >
+  Pensata per essere lanciata periodicamente (cron esterno + POST /pipelines/run):
+  ri-enumera i subdomain, calcola il delta rispetto all'ultima run tramite uno
+  script esterno, fa triage automatico SOLO sui nuovi host (naabu+nuclei+notify),
+  manda un alert webhook se emerge qualcosa di critico, e lascia dirsearch/wpscan
+  dietro gate di approvazione. Lo script di diff è responsabilità dell'operatore
+  (vedi commento sotto) perché le pipeline non hanno storage persistente proprio.
+version: 1
+trigger: on_demand
+tags: [monitoring, delta, recon, bug-bounty]
+variables:
+  state_file: "state/{target_host}-hosts.txt"
+  webhook_url: "https://CHANGE_ME.example.com/hooks/hackfred"
+  wordlist: "/usr/share/wordlists/dirb/common.txt"
+on_error: continue
+timeout_seconds: 7200
+steps:
+  - id: current_hosts
+    type: tool
+    description: "Enumerazione subdomain corrente"
+    tool_name: run_subdomain_enum
+    args: { domain: "{target_host}" }
+    on_failure: stop
+    timeout_seconds: 600
+    extract:
+      hosts: "output.subdomains"
+
+  - id: diff_hosts
+    type: script
+    description: >
+      Confronta {var:hosts} con lo stato salvato in state_file, stampa su
+      stdout un array JSON dei SOLI host nuovi, e aggiorna state_file.
+      Lo script (es. scripts/hackfred_host_diff.py) è da fornire dall'operatore:
+      legge l'elenco precedente, calcola la differenza, lo riscrive, ed emette
+      su stdout qualcosa come ["new1.target.com", "new2.target.com"].
+    command: "python3 scripts/hackfred_host_diff.py"
+    script_args: ["{var:state_file}", "{var:hosts}"]
+    on_failure: stop
+    timeout_seconds: 60
+    extract:
+      new_hosts: "output.stdout"
+
+  - id: triage_new_hosts
+    type: loop
+    description: "Deep-dive solo sui nuovi host (naabu + nuclei + notify), saltato se non c'è nulla di nuovo"
+    over: "{var:new_hosts}"
+    as: host
+    max_iterations: 50
+    collect: new_findings
+    collect_value: "{step:vulns.output.result}"
+    cond:
+      skip_if: "{var:new_hosts} == []"
+    steps:
+      - id: probe
+        type: tool
+        tool_name: run_httpx_probe
+        args: { targets: ["{loop.item}"] }
+        on_failure: continue
+        timeout_seconds: 120
+      - id: ports
+        type: tool
+        tool_name: run_naabu
+        args: { host: "{loop.item}" }
+        on_failure: continue
+        timeout_seconds: 180
+        rate_limit_seconds: 1
+      - id: vulns
+        type: tool
+        tool_name: run_nuclei
+        args: { target: "{loop.item}" }
+        on_failure: continue
+        timeout_seconds: 900
+        rate_limit_seconds: 2
+      - id: notify_new
+        type: notify
+        message: "Nuovo asset in scope rilevato: {loop.item}"
+
+  - id: critical_alert
+    type: condition
+    description: "Alert webhook solo se il giro di triage ha prodotto qualcosa"
+    if: "{var:new_findings} != []"
+    then:
+      - id: send_webhook
+        type: http
+        description: "POST dell'alert verso il webhook configurato"
+        http_method: POST
+        http_url: "{var:webhook_url}"
+        http_body:
+          target: "{target_host}"
+          new_hosts: "{var:new_hosts}"
+          findings: "{var:new_findings}"
+        on_failure: continue
+        timeout_seconds: 30
+    else:
+      - id: no_new_findings
+        type: notify
+        message: "Nessun nuovo host o nessun finding rilevante in questo giro per {target_host}."
+
+  - id: active_followup_new
+    type: loop
+    description: "Fase attiva sui nuovi host, gated da approvazione per ciascuno"
+    over: "{var:new_hosts}"
+    as: host
+    max_iterations: 50
+    cond:
+      skip_if: "{var:new_hosts} == []"
+    steps:
+      - id: dirfuzz_new
+        type: tool
+        description: "Dirsearch attivo su nuovo host {loop.item}"
+        tool_name: run_dirsearch
+        args: { url: "{loop.item}", wordlist: "{var:wordlist}" }
+        gate: approval
+        on_failure: continue
+        timeout_seconds: 900
+      - id: wpscan_new
+        type: tool
+        description: "WPScan attivo su nuovo host {loop.item} (solo se WordPress)"
+        tool_name: run_wpscan
+        args: { url: "{loop.item}" }
+        gate: approval
+        on_failure: continue
+        timeout_seconds: 900
