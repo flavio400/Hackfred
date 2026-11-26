@@ -47,6 +47,7 @@ from . import event_log
 from .events import reset_event_sink, set_event_sink
 from . import fast_capture_agent
 from . import fast_capture_watcher
+from . import mass_analysis
 from .hunt_debrief import build_hunt_debrief
 from .llm_client import hunt_llm_call_counts
 from .hunt_scheduler import acquire_hunt_slot, hunt_slot, release_hunt_slot
