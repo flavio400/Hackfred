@@ -1,4 +1,4 @@
-# Hackfred
+# Hackfred (ANCORA WORK IN PROGRESS, NON DEL TUTTO FUNZIONANTE)
 
 <p align="center">
   <img src="screenshots/Screenshot_2026-11-26_20-41-30.png" alt="Chat dell'orchestratore, schermata iniziale con il logo ASCII HACKFRED" width="800">
