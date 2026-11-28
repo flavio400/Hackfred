@@ -76,6 +76,7 @@ function HuntInspectorBody(props: { id: () => number; huntId: string; drill?: bo
   const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
   const [files, setFiles] = useState<FileRec[]>([]);
   const [debrief, setDebrief] = useState<Debrief | null | "none">(null);
+  const [massId, setMassId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null); // etichetta dell'azione in corso
@@ -94,10 +95,11 @@ function HuntInspectorBody(props: { id: () => number; huntId: string; drill?: bo
 
   const load = async () => {
     try {
-      const d = await api.get<{ hunt: Hunt; checkpoints: Checkpoint[] }>(`/hunts/${huntId}`);
+      const d = await api.get<{ hunt: Hunt; checkpoints: Checkpoint[]; mass_id?: string | null }>(`/hunts/${huntId}`);
       if (!alive.current) return;
       setHunt(d.hunt);
       setCheckpoints(d.checkpoints || []);
+      setMassId(d.mass_id ?? null);
       setError(null);
     } catch (e) {
       if (alive.current) setError("Errore nel caricare la hunt: " + apiErrorText(e));
@@ -146,9 +148,11 @@ function HuntInspectorBody(props: { id: () => number; huntId: string; drill?: bo
     }
     setBusy(checkpoint ? "ripresa dal checkpoint…" : "ripresa in corso…");
     setError(null);
+    const isMass = hunt?.origin === "mass_analysis";
+    const massEndpoint = `/mass-analysis/${massId || huntId}`;
     try {
       const result = await api.post<{ status?: string; error?: string }>(
-        `/hunts/${huntId}/continue`,
+        isMass ? `${massEndpoint}/continue` : `/hunts/${huntId}/continue`,
         checkpoint ? { checkpoint_id: checkpoint.id } : undefined,
       );
       if (result?.status === "error") showToast("Errore: " + result.error, "error");
@@ -168,9 +172,15 @@ function HuntInspectorBody(props: { id: () => number; huntId: string; drill?: bo
     if (!ok) return;
     setBusy("arresto in corso…");
     setError(null);
+    const isMass = hunt.origin === "mass_analysis";
     try {
-      await api.post(`/hunts/${huntId}/stop`);
-      showToast("Hunt fermata", "success", 2000);
+      if (isMass) {
+        await api.post(`/mass-analysis/${massId || huntId}/stop`);
+        showToast("Mass analysis fermata", "success", 2000);
+      } else {
+        await api.post(`/hunts/${huntId}/stop`);
+        showToast("Hunt fermata", "success", 2000);
+      }
     } catch (e) {
       if (alive.current) setError("Errore: " + apiErrorText(e));
     } finally {
@@ -240,6 +250,8 @@ function HuntInspectorBody(props: { id: () => number; huntId: string; drill?: bo
       {hunt ? (
         <>
           {kv("stato", <span fg={statusColor(hunt.status)}>[{hunt.status.toUpperCase()}]</span>)}
+          {hunt.origin === "mass_analysis" ? kv("tipo", "Mass analysis") : null}
+          {hunt.origin === "mass_analysis" ? kv("mass_id", massId ?? "-") : null}
           {kv("origine", `${hunt.origin ?? "-"} · ${hunt.origin_ref ?? "-"}`)}
           {kv("target", hunt.target ?? "-")}
           {kv("iterazione", String(hunt.iteration ?? "-"))}

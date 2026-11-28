@@ -66,91 +66,90 @@ export const themeName: ThemeName = readThemeName();
 const P = PALETTES[themeName];
 
 export const theme = {
-  // Brand: resta solo nel logo
-  logo1: "#ff8a1c",
-  logo2: "#f4561b",
-  logo3: "#d3281a",
-  logo4: "#8e1212",
+  // Brand: resta solo nel logo (ridotto)
+  logo1: "#ff9a3c",
+  logo2: "#ff9a3c",
+  logo3: "#ff9a3c",
+  logo4: "#ff9a3c",
 
-  // Elevazione: 4 livelli
-  bg0: P.bg0, // fondo
-  bg1: P.bg1, // card / pannelli
-  bg2: P.bg2, // riga selezionata, popover
-  bg3: P.bg3, // elementi in evidenza, hover
-  scrim: P.scrim, // sfondo dietro le finestre modali (più scuro del contenuto)
-  line: P.line, // bordi
-  lineFocus: P.accent, // bordo con focus = accento
+  // Elevazione: sfondi trasparenti tranne la selezione
+  bg0: "transparent",
+  bg1: "transparent",
+  bg2: "#2a2a2a", // selezione
+  bg3: "transparent",
+  scrim: "#000000",
+  line: "#3a3a3a",
+  lineFocus: "#ff9a3c",
 
-  // Severità (oggetto) + alias piatti storici
-  sev: { critical: P.critical, high: P.high, medium: P.medium, low: P.low, info: P.info },
-  sevCritical: P.critical,
-  sevHigh: P.high,
-  sevMedium: P.medium,
-  sevLow: P.low,
-  sevInfo: P.info,
+  // Severità: critical=err, high=accento, medium=warn, low/info=tenue
+  sev: { critical: "#ff5a52", high: "#ff9a3c", medium: "#ffc857", low: "#8b93a1", info: "#8b93a1" },
+  sevCritical: "#ff5a52",
+  sevHigh: "#ff9a3c",
+  sevMedium: "#ffc857",
+  sevLow: "#8b93a1",
+  sevInfo: "#8b93a1",
 
-  // Alias delle vecchie chiavi di superficie
-  bg: P.bg0,
-  bgPanel: P.bg1,
-  bgPanelAlt: P.bg2,
-  bgInput: P.bg1,
-  bgInputFocused: P.bg2,
-  border: P.line,
-  borderSoft: P.line,
-  borderFocus: P.accent,
-  subtle: P.subtle,
+  // Alias superficie
+  bg: "transparent",
+  bgPanel: "transparent",
+  bgPanelAlt: "transparent",
+  bgInput: "transparent",
+  bgInputFocused: "#2a2a2a",
+  border: "#3a3a3a",
+  borderSoft: "#3a3a3a",
+  borderFocus: "#ff9a3c",
+  subtle: "#8b93a1",
 
-  textBright: P.textBright,
-  text: P.text,
-  textDim: P.textDim,
-  textMuted: P.textMuted,
+  textBright: "#e6e8ec",
+  text: "#e6e8ec",
+  textDim: "#8b93a1",
+  textMuted: "#8b93a1",
 
-  white: P.white,
-  gray: P.gray,
-  grayDeep: P.grayDeep,
-  green: P.success,
-  greenDeep: P.low,
+  white: "#e6e8ec",
+  gray: "#8b93a1",
+  grayDeep: "#8b93a1",
+  green: "#7ad9a0",
+  greenDeep: "#8b93a1",
 
-  // Accento arancione (marchio); rosso/ambra/blu per significati e ruoli
-  accent: P.accent,
-  accentOrange: P.accent, // DEPRECATO: ora uguale a accent
-  accentText: P.accentText,
-  success: P.success,
-  warning: P.warning,
-  danger: P.danger,
-  dangerText: P.dangerText,
+  // Accento arancione (marchio); ok/warn/err
+  accent: "#ff9a3c",
+  accentOrange: "#ff9a3c",
+  accentText: "#ff9a3c",
+  success: "#7ad9a0",
+  warning: "#ffc857",
+  danger: "#ff5a52",
+  dangerText: "#ff5a52",
 
-  // Ruoli colore: rendono distinguibili titoli, etichette, id, url e numeri
-  title: P.title,
-  label: P.label,
-  link: P.link,
-  id: P.id,
-  num: P.num,
-  area: { mission: P.areaMission, findings: P.areaFindings, arsenal: P.areaArsenal, assets: P.areaAssets } as Record<string, string>,
+  // Ruoli colore: tutti neutri/accento
+  title: "#ff9a3c",
+  label: "#8b93a1",
+  link: "#ff9a3c",
+  id: "#8b93a1",
+  num: "#e6e8ec",
+  area: { mission: "#ff9a3c", findings: "#ff9a3c", arsenal: "#ff9a3c", assets: "#ff9a3c" } as Record<string, string>,
 
-  code: P.code, // valori tecnici
-  violet: P.violet,
-  magenta: P.violet, // DEPRECATO: alias di violet (prima era viola con nome sbagliato)
-  cyan: P.code, // DEPRECATO: alias di code (prima era verde con nome sbagliato)
+  code: "#8b93a1",
+  violet: "#8b93a1",
+  magenta: "#8b93a1",
+  cyan: "#8b93a1",
 
-  codeBg: P.codeBg,
-  codeComment: P.codeComment,
-  codeString: P.codeString,
-  codeNumber: P.codeNumber,
-  codeKeyword: P.codeKeyword,
-  codeFunction: P.codeFunction,
+  codeBg: "#040507",
+  codeComment: "#5f6573",
+  codeString: "#ffc857",
+  codeNumber: "#ff9a3c",
+  codeKeyword: "#ff5a52",
+  codeFunction: "#ff9a3c",
 
-  categoryRecon: P.recon,
-  categoryOffensive: P.offensive, // magenta dedicato, distinto da sev.high
+  categoryRecon: "#8b93a1",
+  categoryOffensive: "#ff5a52",
 
-  statusPending: P.medium,
-  statusRunning: P.accent,
-  statusDone: P.success,
-  statusError: P.danger,
-  statusCancelled: P.grayDeep,
-  statusPaused: P.violet,
+  statusPending: "#ffc857",
+  statusRunning: "#ff9a3c",
+  statusDone: "#7ad9a0",
+  statusError: "#ff5a52",
+  statusCancelled: "#8b93a1",
+  statusPaused: "#8b93a1",
 
-  // Un solo set di glifi
   icon: { ok: "✓", err: "✕", warn: "▲", run: "◉", idle: "○", sel: "❯", dot: "●", sub: "⎿", sep: "·" },
 };
 

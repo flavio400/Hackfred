@@ -82,7 +82,7 @@ export function Login(props: { onLoggedIn: () => void }) {
         }}
       >
         <box style={{ flexDirection: "row", gap: 2, alignItems: "center", height: 3, flexShrink: 0 }}>
-          <Logo scale={2} />
+          <text fg={theme.accent}><b>✻</b></text>
           <box style={{ flexDirection: "column", justifyContent: "center" }}>
             <Gradient text="✻ Benvenuto in Hackfred" bold stops={[theme.white, theme.white, theme.gray, theme.accentText]} />
             <text><b fg={theme.gray}>console operativa</b></text>

@@ -14,7 +14,7 @@ export function Card(props: {
   return (
     <box
       style={{
-        backgroundColor: theme.bg1,
+        backgroundColor: "transparent",
         flexDirection: "column",
         flexGrow: props.flexGrow,
         // basis 0 + minWidth 0: i pannelli affiancati si dividono lo spazio per peso (flexGrow),
@@ -32,8 +32,8 @@ export function Card(props: {
       }}
     >
       {props.title ? (
-        <text fg={theme.title} wrapMode="none" truncate>
-          <b>{props.title}</b>
+        <text fg={theme.textMuted} wrapMode="none" truncate>
+          {props.title}
         </text>
       ) : null}
       {props.children}

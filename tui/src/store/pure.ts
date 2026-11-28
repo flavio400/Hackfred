@@ -1,6 +1,7 @@
 // Funzioni pure del store centrale (testabili con bun test).
 
 export const WS_TRIGGERS = new Set([
+  "mass_analysis_progress",
   "operation_update",
   "hunt_list_update",
   "hunt_access_matrix_update",

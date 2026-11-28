@@ -6,17 +6,11 @@ import { normSev, sevLabel } from "./pure";
 /** Etichetta compatta: "soft" = testo colorato su bg3, "solid" = sfondo colorato. */
 export function Chip(props: { label: string; color?: string; variant?: "solid" | "soft" }) {
   const color = props.color ?? theme.textDim;
-  const text = ` ${props.label} `;
-  if (props.variant === "solid") {
-    return (
-      <text fg={theme.bg0} bg={color} wrapMode="none">
-        <b>{text}</b>
-      </text>
-    );
-  }
+  const text = props.label;
+  // senza fondi pieni: solo testo colorato
   return (
-    <text fg={color} bg={theme.bg3} wrapMode="none">
-      {text}
+    <text fg={color} wrapMode="none">
+      {props.variant === "solid" ? <b>{text}</b> : text}
     </text>
   );
 }

@@ -31,6 +31,7 @@ let debounce: ReturnType<typeof setTimeout> | null = null;
 let inflight = false;
 
 const WS_TRIGGERS = new Set([
+  "mass_analysis_progress",
   "operation_update",
   "hunt_list_update",
   "hunt_access_matrix_update",

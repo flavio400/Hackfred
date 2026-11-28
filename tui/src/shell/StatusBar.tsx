@@ -5,7 +5,7 @@ import type { Counters } from "../lib/counters";
 export function StatusBar(props: { counters: Counters; wsConnected: boolean; onKill: () => void; onApprovals?: () => void }) {
   const c = props.counters;
   return (
-    <box style={{ flexDirection: "row", height: 1, backgroundColor: theme.bg1, paddingLeft: 1, paddingRight: 1, justifyContent: "space-between" }}>
+    <box style={{ flexDirection: "row", height: 1, backgroundColor: "transparent", paddingLeft: 1, paddingRight: 1, justifyContent: "space-between" }}>
       <text fg={props.wsConnected ? theme.success : theme.danger}>
         {theme.icon.dot} {props.wsConnected ? "live" : "offline"}
       </text>
