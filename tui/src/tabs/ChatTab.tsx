@@ -66,16 +66,25 @@ function CommandRow(props: {
   );
 }
 
+// Stato UI preservato tra unmount/remount (apertura viste)
+let _draft = "";
+let _drawer: boolean | null = null;
+let _showCommands = false;
+
 export function ChatTab(props: { active: boolean }) {
   const { active, hydrated } = useChatStore();
   const { width: termWidth } = useTerminalDimensions();
-  const [draft, setDraft] = useState("");
-  const [showCommands, setShowCommands] = useState(false);
+  const [draft, setDraft] = useState(_draft);
+  const [showCommands, setShowCommands] = useState(_showCommands);
   const [slashIdx, setSlashIdx] = useState(0);
   const { text: reasoning, status: rStatus } = useChatReasoning();
   const hasReasoning = reasoning.trim().length > 0;
   // Drawer del ragionamento (Ctrl+R): null = automatico (aperto solo se c'è testo e lo schermo non è stretto)
-  const [drawer, setDrawer] = useState<boolean | null>(null);
+  const [drawer, setDrawer] = useState<boolean | null>(_drawer);
+  useEffect(() => { _draft = draft; }, [draft]);
+  useEffect(() => { _drawer = drawer; }, [drawer]);
+  useEffect(() => { _showCommands = showCommands; }, [showCommands]);
+
   const drawerOpen = drawer ?? (hasReasoning && breakpoint(termWidth) !== "narrow");
   const drawerW = Math.max(32, Math.min(60, Math.floor(termWidth * 0.35)));
   const [measuredWidth, setMeasuredWidth] = useState(0);
