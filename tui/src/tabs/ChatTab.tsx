@@ -2,16 +2,19 @@ import React, { useEffect, useRef, useState } from "react";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useChatReasoning } from "../lib/reasoning";
 import {
-  CHAT_COMMANDS,
   chatEndpointFor,
   sendChatMessage,
   stepSession,
   useChatStore,
 } from "../lib/chat";
+import { resolveInput, CATALOG_COMMANDS } from "../commands/catalog";
+import { openView } from "../views";
+import { getStoreState } from "../store";
+import { wsClient, type WsEvent } from "../lib/api";
 import { Panel, HintBar } from "../components/Panel";
 import { Markdown } from "../components/Markdown";
 import { Spinner } from "../ui/Spinner";
-import { onBus } from "../lib/bus";
+import { onBus, emitBus } from "../lib/bus";
 import { breakpoint } from "../ui/pure";
 import { AsciiTitle } from "../components/AsciiTitle";
 import { theme } from "../lib/theme";
@@ -24,7 +27,7 @@ const ENDPOINT_LABEL: Record<string, string> = {
 
 const CMD_COL = Math.min(
   30,
-  CHAT_COMMANDS.reduce((w, c) => Math.max(w, c.cmd.length), 0),
+  CATALOG_COMMANDS.reduce((w, c) => Math.max(w, c.cmd.length), 0),
 );
 
 const normCmd = (s: string) => s.toLowerCase().replace(/[<>]/g, "");
@@ -77,6 +80,33 @@ export function ChatTab(props: { active: boolean }) {
   const [draft, setDraft] = useState(_draft);
   const [showCommands, setShowCommands] = useState(_showCommands);
   const [slashIdx, setSlashIdx] = useState(0);
+  const [events, setEvents] = useState<WsEvent[]>([]);
+  const [verbose, setVerbose] = useState(false);
+  const [nCursor, setNCursor] = useState(0);
+
+  const HIGH_FREQ = ["agent_reasoning", "hunt_reasoning", "llm", "micro_judge", "hunt_telemetry", "chat_update", "hunt_console_update", "analyze_update"];
+  const allowedType = (t: string) => {
+    if (verbose) return true;
+    if (HIGH_FREQ.some((p) => t === p || t.startsWith(p))) return false;
+    if (t.startsWith("hunt_")) return true;
+    if (t.startsWith("chain_")) return true;
+    if (t.startsWith("pipeline_")) return true;
+    if (t.endsWith("_proposed")) return true;
+    if (t === "node_confirmed") return true;
+    if (t.includes("error")) return true;
+    if (t.startsWith("payload_")) return true;
+    if (t === "operation_update" || t === "mass_analysis_progress") return true;
+    return false;
+  };
+
+  useEffect(() => {
+    const off = wsClient.on((ev: WsEvent) => {
+      const t = String((ev as any).type || "");
+      if (!allowedType(t)) return;
+      setEvents((prev) => [ev, ...prev].slice(0, 200));
+    });
+    return off;
+  }, [verbose]);
   const { text: reasoning, status: rStatus } = useChatReasoning();
   const hasReasoning = reasoning.trim().length > 0;
   // Drawer del ragionamento (Ctrl+R): null = automatico (aperto solo se c'è testo e lo schermo non è stretto)
@@ -102,7 +132,7 @@ export function ChatTab(props: { active: boolean }) {
   const q = draft.trim().toLowerCase().replace(/[<>]/g, "");
   const slashOpen = draft.startsWith("/");
   const matches = slashOpen
-    ? CHAT_COMMANDS.filter((c) => normCmd(c.cmd).includes(q))
+    ? CATALOG_COMMANDS.filter((c) => normCmd(c.cmd).includes(q))
     : [];
   useEffect(() => setSlashIdx(0), [draft]);
   // La command palette precompila il comando nel prompt
@@ -117,6 +147,20 @@ export function ChatTab(props: { active: boolean }) {
     if (key.ctrl && key.name === "r") setDrawer(!drawerOpen);
     else if (key.ctrl && key.name === "o") stepSession(1);
     else if (key.ctrl && key.name === "g") setShowCommands((v) => !v);
+    else if (key.ctrl && key.name === "t") setVerbose((v) => !v);
+    else if (key.ctrl && key.name === "n") {
+      const st = getStoreState();
+      const targets: string[] = [];
+      if ((st.counters?.opsPending || 0) > 0) targets.push("ops");
+      if ((st.hunts || []).some((h: any) => h.pending_access_matrix || h.pending_test_batch)) targets.push("hunts");
+      if ((st.chainsProposed || []).length > 0) targets.push("chains");
+      if ((st.pipelineApprovals || []).length > 0) targets.push("pipeline");
+      if ((st.hunts || []).some((h: any) => h.status === "paused" || h.status === "error")) targets.push("hunts");
+      if (targets.length === 0) targets.push("approvals");
+      const t = targets[nCursor % targets.length];
+      setNCursor((c) => (c + 1) % targets.length);
+      openView(t);
+    }
     else if (slashOpen && matches.length) {
       if (key.name === "down") setSlashIdx((i) => Math.min(matches.length - 1, i + 1));
       else if (key.name === "up") setSlashIdx((i) => Math.max(0, i - 1));
@@ -124,13 +168,33 @@ export function ChatTab(props: { active: boolean }) {
     }
   });
 
-  const route = draft.trim() ? ENDPOINT_LABEL[chatEndpointFor(draft)] : "";
+  const resolvedForRoute = draft.trim() ? resolveInput(draft.trim()) : null;
+  const routeInput =
+    resolvedForRoute && (resolvedForRoute.kind === "agent" || resolvedForRoute.kind === "chat")
+      ? resolvedForRoute.kind === "agent"
+        ? resolvedForRoute.message
+        : resolvedForRoute.text
+      : draft.trim();
+  const route = draft.trim() ? ENDPOINT_LABEL[chatEndpointFor(routeInput)] : "";
 
   const send = () => {
     const text = draft.trim();
     if (!text) return;
     setDraft("");
-    void sendChatMessage(text);
+    const r = resolveInput(text);
+    if (r.kind === "view") {
+      openView(r.id);
+      return;
+    }
+    if (r.kind === "action") {
+      if (r.id === "help") emitBus("help:open");
+      return;
+    }
+    if (r.kind === "agent") {
+      void sendChatMessage(r.message);
+      return;
+    }
+    void sendChatMessage(r.text);
   };
 
   const isEmpty = hydrated && active.messages.length === 0;
@@ -222,7 +286,7 @@ export function ChatTab(props: { active: boolean }) {
     <box ref={rootRef} onSizeChange={measureSize} style={{ flexDirection: "column", flexGrow: 1 }}>
       {showCommands ? (
         <Panel title="Comandi disponibili (Ctrl+G chiude)">
-          {CHAT_COMMANDS.map((c) => (
+          {CATALOG_COMMANDS.map((c) => (
             <CommandRow
               key={c.cmd}
               cmd={c.cmd}
@@ -282,6 +346,16 @@ export function ChatTab(props: { active: boolean }) {
             </box>
 
             {inputBox}
+            {events.length > 0 ? (
+              <box style={{ flexDirection: "column", paddingLeft: 1, paddingRight: 1, maxHeight: verbose ? 8 : 5 }}>
+                {events.slice(0, verbose ? 8 : 5).map((ev: any, i) => (
+                  <text key={i} wrapMode="none" truncate>
+                    <span fg={theme.textDim}>{ev.type}</span>
+                    {ev.hunt_id ? <span fg={theme.id}> {String(ev.hunt_id).slice(-6)}</span> : null}
+                  </text>
+                ))}
+              </box>
+            ) : null}
             {/* Barra sotto il prompt: route a sinistra, stato e drawer a destra */}
             <box style={{ flexDirection: "row", justifyContent: "space-between", paddingLeft: 1, paddingRight: 1 }}>
               <text fg={theme.textMuted}>{route ? `${theme.icon.sub} ${route}` : " "}</text>

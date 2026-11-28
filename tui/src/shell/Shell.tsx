@@ -5,8 +5,7 @@ import { useDrillStack, closeDrill, clearDrill, openDrill } from "../lib/drill";
 import { wsClient } from "../lib/api";
 import { StatusBar } from "./StatusBar";
 import { ChatTab } from "../tabs/ChatTab";
-import { VIEWS, viewFor } from "../views";
-import { ViewFrame } from "../components/ViewFrame";
+import { VIEWS, openView } from "../views";
 import { openPalette } from "../components/CommandPalette";
 import { openKillSwitch } from "../components/KillSwitch";
 import { openShortcuts, type ShortcutSection } from "../components/ShortcutsModal";
@@ -14,7 +13,7 @@ import { useTabHints } from "../lib/hints";
 import { copyText } from "../lib/clipboard";
 import { theme } from "../lib/theme";
 import { CATALOG_COMMANDS } from "../commands/catalog";
-import { emitBus } from "../lib/bus";
+import { emitBus, onBus } from "../lib/bus";
 
 export function Shell(props: { onQuit: () => void }) {
   const counters = useGlobalCounters();
@@ -44,17 +43,7 @@ export function Shell(props: { onQuit: () => void }) {
     openShortcuts(sections);
   };
 
-  const openView = (id: string) => {
-    const v = viewFor(id);
-    if (!v) return;
-    const Component = v.component;
-    clearDrill();
-    openDrill(
-      <ViewFrame key={id} command={v.command} title={v.title}>
-        <Component active={true} />
-      </ViewFrame>,
-    );
-  };
+  useEffect(() => onBus("help:open", showShortcutsNow), []);
 
   const openPaletteNow = () => {
     const items: any[] = [];

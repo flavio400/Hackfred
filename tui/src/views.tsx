@@ -1,4 +1,6 @@
 import React from "react";
+import { clearDrill, openDrill } from "./lib/drill";
+import { ViewFrame } from "./components/ViewFrame";
 import type { TabComponent } from "./App";
 import { HuntTab } from "./tabs/HuntTab";
 import { ChatTab } from "./tabs/ChatTab";
@@ -67,4 +69,16 @@ export function viewFor(id: string): ViewDef | undefined {
 export function viewForCommand(cmd: string): ViewDef | undefined {
   const c = cmd.toLowerCase();
   return VIEWS.find((v) => v.command.toLowerCase() === c);
+}
+
+export function openView(id: string): void {
+  const v = viewFor(id);
+  if (!v) return;
+  const Component = v.component;
+  clearDrill();
+  openDrill(
+    <ViewFrame key={id} command={v.command} title={v.title}>
+      <Component active={true} />
+    </ViewFrame>,
+  );
 }
