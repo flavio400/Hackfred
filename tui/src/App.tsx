@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 
-import { wsClient } from "./lib/api";
+import { api, wsClient } from "./lib/api";
+import { DEFAULT_PASSWORD } from "./config";
 import { theme } from "./lib/theme";
 import { ToastHost } from "./components/ToastHost";
 import { ModalHost } from "./components/Modal";
@@ -13,11 +14,22 @@ export type TabComponent = (props: { active: boolean }) => React.ReactNode;
 
 export function App(props: { onQuit: () => void }) {
   useEffect(() => {
-    startSwarmStore();
-    startNotifications();
-    startChatStore();
-    wsClient.start();
-    return () => wsClient.stop();
+    const password = DEFAULT_PASSWORD || "hackfred";
+    let alive = true;
+    api
+      .login(password)
+      .catch(() => {})
+      .finally(() => {
+        if (!alive) return;
+        startSwarmStore();
+        startNotifications();
+        startChatStore();
+        wsClient.start();
+      });
+    return () => {
+      alive = false;
+      wsClient.stop();
+    };
   }, []);
 
   return (
