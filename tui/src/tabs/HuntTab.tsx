@@ -50,7 +50,7 @@ export function HuntTab(props: { active: boolean }) {
     [],
     5000,
   );
-  const hunts = huntsData?.hunts || [];
+  const hunts = (huntsData?.hunts || []).filter((h: any) => h.origin !== "mass_analysis");
   const { index, setIndex, selected } = useListNav(hunts, props.active);
 
   const iterMax = Number(selected?.max_iterations ?? selected?.iteration_budget ?? 0) || 0; // se il backend lo espone

@@ -359,9 +359,6 @@ export function ChainsTab(props: { active: boolean }) {
           ["d", "nega"],
           ["f/i", "segui sel./id"],
           ["x", "stop seguita"],
-          ["Tab", "lista/req/durata/hop"],
-          ["Invio/e", "espandi hop"],
-          ["b", "sessione browser"],
           ["^K", "kill-switch"],
         ]}
       />

@@ -313,14 +313,9 @@ export function PipelinesTab(props: { active: boolean }) {
         hints={[
           ["Tab", "lista ↔ editor ↔ target"],
           ["Esc", "torna alla lista"],
-          ["r", "aggiorna"],
           ["Ctrl+S", "salva YAML"],
-          ["Ctrl+N", "nuova pipeline"],
           ["Invio", "esegui"],
           ["d", "dry-run"],
-          ["a / N", "approva / nega"],
-          ["c", "annulla run"],
-          ["x", "elimina"],
         ]}
       />
     </box>

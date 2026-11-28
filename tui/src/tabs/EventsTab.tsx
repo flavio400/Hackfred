@@ -223,8 +223,6 @@ export function EventsTab(props: { active: boolean }) {
           ["/", "testo"],
           ["f", "hunt_id"],
           ["l", "solo LLM"],
-          ["c", "svuota vista"],
-          ["m", canLoadMore ? `carica altri (${limit}→${Math.min(MAX_LIMIT, limit + PAGE)})` : "carica altri (max)"],
           ["z", "reset filtri"],
         ]}
       />

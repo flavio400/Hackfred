@@ -388,7 +388,6 @@ export function ChatTab(props: { active: boolean }) {
           ["Tab", "completa"],
           ["^G", "elenco"],
           ["^R", "ragionamento"],
-          ["Esc", "rail"],
         ]}
       />
     </box>

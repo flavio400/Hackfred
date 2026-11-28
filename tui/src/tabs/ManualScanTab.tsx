@@ -278,7 +278,6 @@ export function ManualScanTab(props: { active: boolean }) {
           ["Spazio", "checkbox/select"],
           ["^R", "lancia"],
           ["^X", "ferma"],
-          ["^L", "pulisci"],
         ]}
       />
     </box>
