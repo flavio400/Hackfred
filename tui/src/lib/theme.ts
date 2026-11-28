@@ -66,11 +66,11 @@ export const themeName: ThemeName = readThemeName();
 const P = PALETTES[themeName];
 
 export const theme = {
-  // Brand: resta solo nel logo (ridotto)
-  logo1: "#ff9a3c",
-  logo2: "#ff9a3c",
-  logo3: "#ff9a3c",
-  logo4: "#ff9a3c",
+  // Brand: gradiente del logo
+  logo1: "#ff8a1c",
+  logo2: "#f4561b",
+  logo3: "#d3281a",
+  logo4: "#8e1212",
 
   // Elevazione: sfondi trasparenti tranne la selezione
   bg0: "transparent",

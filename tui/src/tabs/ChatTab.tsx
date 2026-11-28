@@ -304,7 +304,7 @@ export function ChatTab(props: { active: boolean }) {
       {isEmpty ? (
         <>
           <box style={{ flexDirection: "column", flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 1 }}>
-            <AsciiTitle text="HACKFRED" scaleX={termWidth >= 110 ? 2 : 1} shadowColor={theme.subtle} stops={[theme.accent]} />
+            <AsciiTitle text="HACKFRED" scaleX={termWidth >= 110 ? 2 : 1} shadowColor={theme.subtle} stops={[theme.logo1, theme.logo2, theme.logo3]} />
             <text fg={theme.textMuted}>Comando (digita "/" per i suggerimenti) o messaggio libero per l'orchestratore</text>
           </box>
           <box style={{ flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
