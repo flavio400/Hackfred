@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "TUI (OpenTUI + React) per Hackfred: console operativa a 4 aree (Mission, Findings, Arsenal, Assets) con chat, hunt, pipeline e gestione scope.",
+  "description": "TUI (OpenTUI + React) per Hackfred: console operativa a schermata unica con chat, comandi e viste a schermo intero.",
   "scripts": {
     "start": "bun run src/index.tsx",
     "dev": "bun --watch run src/index.tsx",

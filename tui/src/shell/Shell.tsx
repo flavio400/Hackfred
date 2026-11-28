@@ -34,7 +34,6 @@ export function Shell(props: { onQuit: () => void }) {
   const section = areaDef.sections[Math.min(sectionIdx, areaDef.sections.length - 1)];
   const Component = section?.component;
 
-  const [mcIndex, setMcIndex] = useState(0);
   const [nCursor, setNCursor] = useState(0);
   const drill = useDrillStack();
 
@@ -125,10 +124,7 @@ export function Shell(props: { onQuit: () => void }) {
       if (si >= 0) route.setSection(t.area as any, si);
       return;
     }
-    if (!inputFocused && bp === "narrow" && route.area === "mission" && section?.id === "hunt" && key.name === "tab" && !key.ctrl) {
-      setMcIndex((i) => (i + 1) % 3);
-      return;
-    }
+    // (rimosso: navigazione a 3 colonne Hunt eliminata)
   });
 
   const isMissionHunt = route.area === "mission" && section?.id === "hunt";

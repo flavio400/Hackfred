@@ -27,12 +27,9 @@ propone azioni, ma l'esecuzione di strumenti reali passa sempre per code di
 approvazione, matrici di accesso e bundle di evidenza. Niente test alla cieca:
 ogni finding nasce solo da catene **CONFIRMED** con evidenza verificabile.
 
-Aree principali (TUI a 4 aree: Mission, Findings, Arsenal, Assets):
-
-- **Mission** — chat, hunt, approvazioni, chain, attività, sciame, stato LLM.
-- **Findings** — dashboard, report, digest, capability graph, sitemap.
-- **Arsenal** — operazioni, scan manuale, pipeline, libreria tecniche, bozze.
-- **Assets** — scope, file, identità, analisi massiva.
+La TUI è a schermata unica: transcript della chat, prompt sempre in focus e status line;
+ogni altra funzione si apre con un comando slash (es. /hunts, /approvals, /ops, /files)
+e si chiude con Esc. Elenco completo con /help o Ctrl+P.
 
 <p align="center">
   <img src="screenshots/Screenshot_2026-11-26_20-42-37.png" alt="Libreria tecniche YAML: elenco a sinistra, dettaglio della tecnica a destra" width="800">
@@ -88,7 +85,6 @@ Dettagli (variabili d'ambiente, auth, profili LLM): [docs/SETUP.md](docs/SETUP.m
 | File | Contenuto |
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Requisiti, avvio, configurazione, autenticazione |
-| [docs/TUI.md](docs/TUI.md) | Layout, sezioni, comandi slash |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Fase 1/Fase 2, hunt, capability graph, chain/batch |
 | [docs/EVIDENCE_AND_REPORTING.md](docs/EVIDENCE_AND_REPORTING.md) | Evidence bundle, report, libreria tecniche, coverage |
 | [docs/PIPELINES_AND_MCP.md](docs/PIPELINES_AND_MCP.md) | Pipeline YAML, strumenti MCP, catalogo |

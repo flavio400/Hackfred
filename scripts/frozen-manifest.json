@@ -1,0 +1,16 @@
+{
+  "tui/src/lib/api.ts": "61b5871d3443af139b6900cc7a03e286bfe5f537fa3c554c818143262b3f5531",
+  "tui/src/lib/chat.ts": "3ce98685a09da08a7b246884eb7db39764445e6f4e8065dae2df76e7ca5222fe",
+  "tui/src/lib/counters.ts": "f707c3f055f3fd7df14a1021fc676b840c02b23ab26cacbbe3603ef68c544959",
+  "tui/src/lib/swarmStore.ts": "b54a161dc70ceea264d369c688452658ec389e8c66bf38eee3a409635a60cb50",
+  "tui/src/lib/reasoning.ts": "3f7b46252b3cd18b642db9b4fed8380a5cd8e1b386cc90b9ea2ed8fa32675017",
+  "tui/src/lib/manualRun.ts": "66052eca6b3093e1c7bfe1fcd9d9ef6bc7e577fe135672cbbbe9b1bb221e55dd",
+  "tui/src/lib/manualTools.ts": "c0613ebf18b44f187f7675df05a05ced248ac16c42b86febeca63b6f028c15bb",
+  "tui/src/lib/delayedCommit.ts": "57d1ae494c4d21eb78c338cdabf026f259d8a522d6a462cd16bd6619c64b4c17",
+  "tui/src/lib/chains.ts": "ea1392db1ae7165a1b0a22e1e824bad468142b1eb70e8e026a4ee79c47f788a9",
+  "tui/src/lib/notifications.ts": "8d8a87da33228e907ea9972f1c85495b931a54dc4b764e059b6b0a965349c49d",
+  "tui/src/lib/state.ts": "d4d5f7bb7039c8a9ed356249908d1df84f80be3281faee4c416cd148e0118316",
+  "tui/src/config.ts": "c5c0012e48a17cd79bebda373126f211dfb9e14c6756247681817ea9925809f4",
+  "tui/src/store/index.ts": "0eb474ab6aafa5a5b3d40f62b2d4031a88764265e035277774358becba80e950",
+  "tui/src/store/pure.ts": "694ab842eb21ad00fc4aa6a5595d9622528382f6fb63c42cf2488fc2d9c2aefd"
+}
