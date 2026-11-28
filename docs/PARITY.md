@@ -1,4 +1,6 @@
-# PARITY — Matrice di parità funzionale TUI Hackfred
+# PARITY
+
+> Nota: la TUI è stata rifattorizzata a schermata unica (comandi slash + viste a schermo intero). Le sezioni seguenti descrivono lo stato precedente e sono da considerarsi storiche. — Matrice di parità funzionale TUI Hackfred
 
 > **Stato Fase 2 (completata):** nuova shell in `tui/src/shell/` (TabStrip 4 aree, StatusBar, Prompt a due modalità, DecisionQueue, Feed, Mission Control responsive). I tab esistenti sono agganciati dentro le 4 aree con le vecchie modali ancora attive (drill-in rinviato a Fase 3). Store centrale (`tui/src/store`), registro comandi (`tui/src/commands`), router (`tui/src/router.ts`), undo ritardato (`tui/src/lib/delayedCommit.ts`) e parser prompt (`tui/src/prompt`) fondamenta in posto. **Provvisorio in Fase 2:** drill-in (modale restano), commit ritardato/undo non ancora collegato alla DecisionQueue, `n` solo salto ad Approvazioni (non ciclo completo), responsive narrow a ciclo Tab non verificato su TUI reale, layout Mission Control non verificato a 80×24/120×36/200×50 (non eseguito), Health solo voce palette (pannello dedicato non migrato), store centrale non ancora usato dai tab (fetch duplicati non eliminati).
 
