@@ -73,10 +73,10 @@ export const theme = {
   logo4: "#8e1212",
 
   // Elevazione: sfondi trasparenti tranne la selezione
-  bg0: "transparent",
-  bg1: "transparent",
+  bg0: "#000000",
+  bg1: "#000000",
   bg2: "#2a2a2a", // selezione
-  bg3: "transparent",
+  bg3: "#000000",
   scrim: "#000000",
   line: "#3a3a3a",
   lineFocus: "#ff9a3c",
@@ -90,10 +90,10 @@ export const theme = {
   sevInfo: "#8b93a1",
 
   // Alias superficie
-  bg: "transparent",
-  bgPanel: "transparent",
-  bgPanelAlt: "transparent",
-  bgInput: "transparent",
+  bg: "#000000",
+  bgPanel: "#000000",
+  bgPanelAlt: "#000000",
+  bgInput: "#000000",
   bgInputFocused: "#2a2a2a",
   border: "#3a3a3a",
   borderSoft: "#3a3a3a",

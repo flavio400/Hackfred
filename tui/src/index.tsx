@@ -54,7 +54,7 @@ try {
     useMouse: true, // clic su sidebar, sotto-tab e righe delle liste
     exitSignals: [],
     useKittyKeyboard: { events: true },
-    backgroundColor: "transparent",
+    backgroundColor: "#000000",
   });
 } catch (e) {
   fatal("avvio del renderer (libreria nativa OpenTUI / terminale)", e);

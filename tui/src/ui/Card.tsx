@@ -14,7 +14,7 @@ export function Card(props: {
   return (
     <box
       style={{
-        backgroundColor: "transparent",
+        backgroundColor: "#000000",
         flexDirection: "column",
         flexGrow: props.flexGrow,
         // basis 0 + minWidth 0: i pannelli affiancati si dividono lo spazio per peso (flexGrow),
