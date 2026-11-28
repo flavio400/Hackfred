@@ -10,6 +10,7 @@ import {
 import { resolveInput, CATALOG_COMMANDS } from "../commands/catalog";
 import { openView } from "../views";
 import { getStoreState } from "../store";
+import { useGlobalCounters } from "../lib/counters";
 import { wsClient, type WsEvent } from "../lib/api";
 import { Panel, HintBar } from "../components/Panel";
 import { Markdown } from "../components/Markdown";
@@ -76,6 +77,7 @@ let _showCommands = false;
 
 export function ChatTab(props: { active: boolean }) {
   const { active, hydrated } = useChatStore();
+  const counters = useGlobalCounters();
   const { width: termWidth } = useTerminalDimensions();
   const [draft, setDraft] = useState(_draft);
   const [showCommands, setShowCommands] = useState(_showCommands);
@@ -306,6 +308,7 @@ export function ChatTab(props: { active: boolean }) {
             <text fg={theme.textMuted}>Comando (digita "/" per i suggerimenti) o messaggio libero per l'orchestratore</text>
           </box>
           <box style={{ flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+            {counters.approvals > 0 ? <text fg={theme.warning}>{counters.approvals} da decidere · Ctrl+N</text> : null}
             <box style={{ width: inputWidth, flexDirection: "column" }}>{inputBox}</box>
             <text fg={theme.textMuted}>{route ? `${theme.icon.sub} ${route}` : " "}</text>
           </box>
@@ -345,6 +348,11 @@ export function ChatTab(props: { active: boolean }) {
               </scrollbox>
             </box>
 
+            {counters.approvals > 0 ? (
+              <box style={{ width: inputWidth, paddingLeft: 1 }}>
+                <text fg={theme.warning}>{counters.approvals} da decidere · Ctrl+N</text>
+              </box>
+            ) : null}
             {inputBox}
             {events.length > 0 ? (
               <box style={{ flexDirection: "column", paddingLeft: 1, paddingRight: 1, maxHeight: verbose ? 8 : 5 }}>

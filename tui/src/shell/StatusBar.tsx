@@ -14,7 +14,7 @@ export function StatusBar(props: { counters: Counters; wsConnected: boolean; onK
       <box onMouseDown={props.onApprovals ?? props.onKill}>
         <text fg={c.approvals > 0 ? theme.warning : theme.textMuted}>{theme.icon.warn} {c.approvals} da decidere</text>
       </box>
-      <text fg={theme.textMuted} wrapMode="none"><span fg={theme.accentText}>n</span> prossimo  <span fg={theme.accentText}>[ ]</span> sezione  <span fg={theme.danger}>^K</span> kill</text>
+      <text fg={theme.textMuted} wrapMode="none"><span fg={theme.danger}>^K</span> kill  <span fg={theme.accentText}>^P</span> palette</text>
     </box>
   );
 }
