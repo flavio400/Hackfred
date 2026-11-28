@@ -3,7 +3,7 @@ import { useTerminalDimensions } from "@opentui/react";
 import { api, ApiError } from "../lib/api";
 import { theme } from "../lib/theme";
 import { BACKEND_URL, DEFAULT_PASSWORD } from "../config";
-import { Logo } from "./Logo";
+
 import { Spinner } from "../ui/Spinner";
 import { Gradient } from "./Gradient";
 import { clip } from "../lib/format";
