@@ -3638,6 +3638,25 @@ def stop_hunt(hunt_id: str) -> dict:
     if hunt is None:
         return {"status": "error", "error": f"hunt '{hunt_id}' non trovata"}
 
+    if hunt.origin == "mass_analysis":
+        try:
+            from . import mass_analysis
+
+            run = store.get_mass_analysis_run_by_hunt(hunt.id)
+            if run is not None:
+                mass_analysis.MassAnalysisOrchestrator.request_stop(run.id)
+            else:
+                hunt.status = HuntStatus.STOPPED
+                hunt.pending_operation_ids = []
+                store.update_hunt(hunt)
+        except Exception:  # noqa: BLE001
+            logger.exception("stop_hunt mass_analysis: delega fallita")
+            hunt.status = HuntStatus.STOPPED
+            hunt.pending_operation_ids = []
+            store.update_hunt(hunt)
+        emit_event({"type": "hunt_stopped", "hunt_id": hunt.id})
+        return {"status": "stopped", "hunt_id": hunt.id}
+
     for op_id in list(hunt.pending_operation_ids):
         try:
             request_cancel(op_id)

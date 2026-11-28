@@ -48,6 +48,8 @@ from .events import reset_event_sink, set_event_sink
 from . import fast_capture_agent
 from . import fast_capture_watcher
 from . import mass_analysis
+from .models import MassAnalysisStatus as _MassAnalysisStatus
+MassAnalysisStatus = _MassAnalysisStatus
 from .hunt_debrief import build_hunt_debrief
 from .llm_client import hunt_llm_call_counts
 from .hunt_scheduler import acquire_hunt_slot, hunt_slot, release_hunt_slot
@@ -470,6 +472,17 @@ async def lifespan(app: FastAPI):
         raise
 
     loop = asyncio.get_event_loop()
+    from .events import set_global_event_sink
+
+    def _global_subagent_event(event: dict) -> None:
+        try:
+            asyncio.run_coroutine_threadsafe(
+                manager.broadcast({"type": "agent_event", **event}), loop
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+    set_global_event_sink(_global_subagent_event)
     store.set_chain_proposed_sink(_make_chain_proposed_broadcaster(loop))
     chain_worker_pool.pool.start(on_event=_make_chain_event_broadcaster(loop))
 
@@ -487,6 +500,17 @@ async def lifespan(app: FastAPI):
             )
     except Exception:  # noqa: BLE001
         logger.exception("startup: riconciliazione delle hunt bloccate fallita")
+
+    try:
+        reconciled_mass = await asyncio.to_thread(mass_analysis.MassAnalysisOrchestrator.reconcile_running_runs)
+        if reconciled_mass:
+            logger.warning(
+                "startup: %d mass analysis RUNNING riconciliate in ERROR: %s",
+                len(reconciled_mass),
+                ", ".join(reconciled_mass),
+            )
+    except Exception:  # noqa: BLE001
+        logger.exception("startup: riconciliazione delle mass analysis fallita")
 
     try:
         yield
@@ -1254,6 +1278,23 @@ def _purge_project_artifacts() -> dict:
 
 
 def _quiesce_running_work() -> dict:
+    stopped_mass: list[str] = []
+    try:
+        from . import mass_analysis as _ma
+
+        for run in store.list_mass_analysis_runs(limit=10000):
+            if run.status not in (MassAnalysisStatus.RUNNING, MassAnalysisStatus.PAUSED):
+                continue
+            try:
+                _ma.MassAnalysisOrchestrator.request_stop(run.id)
+                stopped_mass.append(run.id)
+            except Exception:  # noqa: BLE001
+                logger.exception("reset memoria: stop della mass analysis %s fallito", run.id)
+        _ma.MassAnalysisOrchestrator.cancel_tasks()
+        _ma.MassAnalysisOrchestrator._set_active(None)
+    except Exception:  # noqa: BLE001
+        logger.exception("reset memoria: quiesce mass analysis fallito")
+
     stopped_hunts: list[str] = []
     for hunt in store.list_hunts():
         if hunt.status not in (HuntStatus.RUNNING, HuntStatus.AWAITING_OPERATION):
@@ -1286,6 +1327,7 @@ def _quiesce_running_work() -> dict:
 
     return {
         "hunts": stopped_hunts,
+        "mass_analysis": stopped_mass,
         "chains": stopped_chains,
         "operations": cancelled_operations,
         "pipelines": cancelled_pipelines,
@@ -1330,11 +1372,13 @@ def _memory_reset_reply(scope: str, before: dict, reset: dict, stopped: dict, ar
     ]
 
     stopped_bits: list[str] = []
-    if stopped["hunts"]:
+    if stopped.get("hunts"):
         stopped_bits.append(f"{len(stopped['hunts'])} hunt fermate")
-    if stopped["chains"]:
+    if stopped.get("mass_analysis"):
+        stopped_bits.append(f"{len(stopped['mass_analysis'])} mass analysis fermate")
+    if stopped.get("chains"):
         stopped_bits.append(f"{len(stopped['chains'])} catene fermate")
-    if stopped["operations"]:
+    if stopped.get("operations"):
         stopped_bits.append(f"{len(stopped['operations'])} operazioni annullate")
     if stopped_bits:
         lines.append("- Prima della cancellazione: " + ", ".join(stopped_bits) + ".")
@@ -2012,8 +2056,9 @@ async def hunt_stop(hunt_id: str) -> dict:
 
 
 @app.get("/hunts")
-async def list_hunts() -> dict:
-    return {"hunts": [h.model_dump() for h in store.list_hunts()]}
+async def list_hunts(exclude_origin: str | None = None) -> dict:
+    hunts = store.list_hunts(exclude_origin=exclude_origin)
+    return {"hunts": [h.model_dump() for h in hunts]}
 
 
 @app.get("/hunts/{hunt_id}")
@@ -2023,7 +2068,15 @@ async def get_hunt_detail(hunt_id: str) -> dict:
         raise HTTPException(status_code=404, detail="hunt non trovata")
     checkpoints = [c.model_dump() for c in store.list_hunt_checkpoints(hunt_id)]
     messages = store.hunt_history_as_openai(hunt_id)
-    return {"hunt": hunt.model_dump(), "checkpoints": checkpoints, "messages": messages}
+    mass_id = None
+    if hunt.origin == "mass_analysis":
+        try:
+            run = store.get_mass_analysis_run_by_hunt(hunt_id)
+            if run is not None:
+                mass_id = run.id
+        except Exception:  # noqa: BLE001
+            pass
+    return {"hunt": hunt.model_dump(), "checkpoints": checkpoints, "messages": messages, "mass_id": mass_id}
 
 
 
@@ -3773,7 +3826,12 @@ async def mass_analyze_start(req: dict) -> dict:
             directory=directory, recursive=recursive, file_types=file_types, hunt_id=hunt_id
         )
     except RuntimeError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        msg = str(e)
+        if "nessun file" in msg or "directory inesistente" in msg:
+            raise HTTPException(status_code=400, detail=msg)
+        if "già in esecuzione" in msg or "un'altra" in msg:
+            raise HTTPException(status_code=409, detail=msg)
+        raise HTTPException(status_code=409, detail=msg)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     return run.model_dump()
@@ -3783,6 +3841,8 @@ async def mass_analyze_start(req: dict) -> dict:
 async def mass_analyze_status(run_id: str) -> dict:
     try:
         run = await mass_analysis.MassAnalysisOrchestrator.get_status(run_id)
+    except mass_analysis.MassAnalysisNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=404, detail=str(e))
     return run.model_dump()
@@ -3792,6 +3852,8 @@ async def mass_analyze_status(run_id: str) -> dict:
 async def mass_analyze_stop(run_id: str) -> dict:
     try:
         run = await mass_analysis.MassAnalysisOrchestrator.stop(run_id)
+    except mass_analysis.MassAnalysisNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=404, detail=str(e))
     return run.model_dump()
@@ -3801,9 +3863,37 @@ async def mass_analyze_stop(run_id: str) -> dict:
 async def mass_analyze_continue(run_id: str) -> dict:
     try:
         run = await mass_analysis.MassAnalysisOrchestrator.continue_run(run_id)
+    except mass_analysis.MassAnalysisNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except mass_analysis.MassAnalysisStateError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except RuntimeError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        msg = str(e)
+        if "non ripristinabile" in msg or "esecuzione" in msg or "un'alterra" in msg:
+            raise HTTPException(status_code=409, detail=msg)
+        raise HTTPException(status_code=400, detail=msg)
     return run.model_dump()
+
+
+@app.get("/mass-analysis/{run_id}/report")
+async def mass_analyze_report(run_id: str) -> dict:
+    try:
+        run = await mass_analysis.MassAnalysisOrchestrator.get_status(run_id)
+    except mass_analysis.MassAnalysisNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return {"run_id": run.id, "report": run.final_report, "partial": run.final_report_partial, "generated_at": run.final_report_generated_at}
+
+
+@app.post("/mass-analysis/{run_id}/report")
+async def mass_analyze_report_generate(run_id: str, partial: bool | None = None) -> dict:
+    try:
+        report = await mass_analysis.MassAnalysisOrchestrator.generate_final_report(run_id, partial)
+        run = await mass_analysis.MassAnalysisOrchestrator.get_status(run_id)
+    except mass_analysis.MassAnalysisNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(e))
+    return {"run_id": run.id, "report": report, "partial": run.final_report_partial, "generated_at": run.final_report_generated_at}
 
 
 @app.get("/mass-analysis")
@@ -3821,9 +3911,35 @@ async def mass_analyze_list(status: str | None = None, limit: int = 50) -> dict:
 
 async def _handle_mass_analyze_path_command(message: str, path: str) -> dict:
     store.add_hunt_console_message(ChatMessage(role="user", content=message))
+    raw = path.strip()
+    recursive = False
+    for flag in ("--recursive", "-r", "--recursive=true"):
+        if raw.endswith(flag):
+            raw = raw[: -len(flag)].strip()
+            recursive = True
+    if "--recursive" in raw:
+        parts = raw.split()
+        if "--recursive" in parts:
+            parts = [p for p in parts if p != "--recursive"]
+            raw = " ".join(parts)
+            recursive = True
     try:
-        run = await mass_analysis.MassAnalysisOrchestrator.start(directory=path, recursive=False)
-        reply = f"Mass analysis avviata: {run.id} ({run.total_files} file)."
+        run = await mass_analysis.MassAnalysisOrchestrator.start(directory=raw, recursive=recursive)
+        try:
+            from .events import emit_event as _emit
+
+            _emit(
+                {
+                    "type": "mass_analysis_started",
+                    "run_id": run.id,
+                    "total_files": run.total_files,
+                    "recursive": recursive,
+                }
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        logger.info("mass analysis avviata: %s total_files=%s recursive=%s", run.id, run.total_files, recursive)
+        reply = f"Mass analysis avviata: {run.id} ({run.total_files} file, recursive={recursive})."
     except Exception as e:
         reply = f"Errore mass analysis: {e}"
     store.add_hunt_console_message(ChatMessage(role="assistant", content=reply))

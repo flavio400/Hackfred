@@ -568,6 +568,10 @@ def mass_analysis_run_to_row(model: MassAnalysisRun) -> dict:
         "recursive": 1 if model.recursive else 0,
         "file_types_json": _dumps(model.file_types),
         "hunt_id": model.hunt_id,
+        "file_results_json": _dumps(model.file_results),
+        "final_report": model.final_report,
+        "final_report_generated_at": model.final_report_generated_at,
+        "final_report_partial": 1 if model.final_report_partial else 0,
     }
 
 
@@ -587,6 +591,10 @@ def mass_analysis_run_from_row(row: Any) -> MassAnalysisRun:
         recursive=bool(row["recursive"]),
         file_types=_loads(row["file_types_json"]) or [],
         hunt_id=row["hunt_id"],
+        file_results=_loads(row["file_results_json"]) or [],
+        final_report=row["final_report"],
+        final_report_generated_at=row["final_report_generated_at"],
+        final_report_partial=bool(row["final_report_partial"]),
     )
 
 

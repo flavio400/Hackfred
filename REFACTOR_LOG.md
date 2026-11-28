@@ -5,7 +5,7 @@
 - Commit HEAD: 3c3a6633cd6e635d7d6f2a99fc3053ad1e6ede07 (plus uncommitted backend + counters/pure mods).
 
 ## Fase corrente
-7 — Rimozione file orfani
+chiusa
 
 ## Fasi chiuse
 - Fase 0 — hash d0e53e3 (amended)
@@ -15,6 +15,37 @@
 - Fase 4 — hash 2ac7b61
 - Fase 5 — hash 77f186c
 - Fase 6 — hash d3be4b6
+- Fase 7 — hash 10c14e0
+
+## Tabella 21 sezioni → comando
+| Sezione originale | Comando |
+|---|---|
+| chat | (schermata principale, ChatTab) |
+| hunt | /hunts |
+| approvals | /approvals |
+| chain | /chains |
+| activity | /events |
+| swarm | /status (impilato) |
+| health | /status (impilato) |
+| dashboard | /dashboard |
+| report | /report |
+| digest | /digest |
+| capability | /capabilities |
+| sitemap | /sitemap |
+| ops | /ops |
+| scan | /scan |
+| pipelines | /pipeline |
+| library | /techniques |
+| drafts | /drafts |
+| scope | /scope |
+| files | /files |
+| identities | /identities |
+| massanalysis | /mass (senza argomento) |
+
+## API OpenTUI usate
+- renderer.currentFocusedEditor (Shell, Esc guard)
+- style.display? non usato; conservato smontaggio + variabili modulo.
+- yoga DisplayString "none" disponibile ma non usato.
 
 ## Tabella Ctrl già usati (grep key.ctrl in src/)
 | File | Combinazione |

@@ -846,3 +846,7 @@ class MassAnalysisRun(BaseModel):
     recursive: bool = False
     file_types: list[str] = Field(default_factory=list)
     hunt_id: Optional[str] = None
+    file_results: list[dict] = Field(default_factory=list)
+    final_report: Optional[str] = None
+    final_report_generated_at: Optional[float] = None
+    final_report_partial: bool = False

@@ -99,6 +99,7 @@ _PROJECT_MEMORY_TABLES: tuple[str, ...] = (
     "known_identities",
     "event_log",
     "operator_feedback",
+    "mass_analysis_runs",
 )
 
 
@@ -665,6 +666,11 @@ class Store:
             self._upsert_row(conn, "hunts", _mapping.hunt_run_to_row(hunt), "id")
         return hunt
 
+    def delete_hunt(self, hunt_id: str) -> bool:
+        with self._lock, self._write_conn() as conn:
+            cur = conn.execute("DELETE FROM hunts WHERE id = ?", (hunt_id,))
+            return cur.rowcount > 0
+
     def get_hunt(self, hunt_id: str) -> Optional[HuntRun]:
         row = self._sql_one("SELECT * FROM hunts WHERE id = ?", (hunt_id,))
         return _mapping.hunt_run_from_row(row) if row is not None else None
@@ -686,8 +692,14 @@ class Store:
                     return
             self._upsert_row(conn, "hunts", _mapping.hunt_run_to_row(hunt), "id")
 
-    def list_hunts(self) -> list[HuntRun]:
-        rows = self._sql_rows("SELECT * FROM hunts ORDER BY updated_at DESC, rowid ASC")
+    def list_hunts(self, exclude_origin: Optional[str] = None) -> list[HuntRun]:
+        if exclude_origin is not None:
+            rows = self._sql_rows(
+                "SELECT * FROM hunts WHERE origin <> ? ORDER BY updated_at DESC, rowid ASC",
+                (exclude_origin,),
+            )
+        else:
+            rows = self._sql_rows("SELECT * FROM hunts ORDER BY updated_at DESC, rowid ASC")
         return [_mapping.hunt_run_from_row(row) for row in rows]
 
     def record_hunt_tool_usage(self, hunt_id: str, tool_name: str) -> None:
@@ -707,6 +719,15 @@ class Store:
     def get_mass_analysis_run(self, run_id: str) -> Optional[MassAnalysisRun]:
         row = self._sql_one("SELECT * FROM mass_analysis_runs WHERE id = ?", (run_id,))
         return _mapping.mass_analysis_run_from_row(row) if row is not None else None
+
+    def get_mass_analysis_run_by_hunt(self, hunt_id: str) -> Optional[MassAnalysisRun]:
+        row = self._sql_one("SELECT * FROM mass_analysis_runs WHERE hunt_id = ? ORDER BY updated_at DESC", (hunt_id,))
+        return _mapping.mass_analysis_run_from_row(row) if row is not None else None
+
+    def delete_mass_analysis_run(self, run_id: str) -> bool:
+        with self._lock, self._write_conn() as conn:
+            cur = conn.execute("DELETE FROM mass_analysis_runs WHERE id = ?", (run_id,))
+            return cur.rowcount > 0
 
     def update_mass_analysis_run(self, run: MassAnalysisRun) -> MassAnalysisRun:
         import time as _time

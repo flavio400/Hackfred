@@ -483,14 +483,42 @@ def _is_plan_like_content(content: str) -> bool:
     )
 
 
-def run_js_analysis_subagent(instruction: str, verbatim_user_request: str | None = None) -> dict:
+MASS_ANALYSIS_SYSTEM_PROMPT = """\\
+Sei un sub-agente in MODALITA' MASS ANALYSIS su un file JavaScript.
+NON scrivere un report. NON scrivere introduzioni, conclusioni, executive summary.
+Restituisci SOLO un oggetto JSON valido:
+{
+  "file": "<nome file>",
+  "summary": "<sintesi tecnica breve, max 3 frasi>",
+  "findings": [
+    {
+      "severity": "critical|high|medium|low|info",
+      "title": "<titolo breve>",
+      "capability_type": "<CapabilityType o null>",
+      "target": "<endpoint/url/variabile>",
+      "location": "<file/riga/snippet>",
+      "evidence": "<frammento letterale>",
+      "impact": "<impatto>",
+      "remediation": "<fix suggerito>",
+      "notes": "<punti da approfondire>",
+      "confidence": 1-5
+    }
+  ]
+}
+Se non ci sono finding, findings = [].
+Prima di concludere chiama report_capability_nodes con i nodi strutturati.
+NON produrre prosa libera. Il report finale verrà generato a fine analisi.
+"""
+
+
+def run_js_analysis_subagent(instruction: str, verbatim_user_request: str | None = None, *, mass_mode: bool = False, system_prompt: str | None = None, cancel_token=None) -> dict:
     from . import judge_pool
 
     with judge_pool.subagent_20b_phase():
-        return _run_js_analysis_subagent_impl(instruction, verbatim_user_request)
+        return _run_js_analysis_subagent_impl(instruction, verbatim_user_request, mass_mode=mass_mode, system_prompt=system_prompt, cancel_token=cancel_token)
 
 
-def _run_js_analysis_subagent_impl(instruction: str, verbatim_user_request: str | None = None) -> dict:
+def _run_js_analysis_subagent_impl(instruction: str, verbatim_user_request: str | None = None, *, mass_mode: bool = False, system_prompt: str | None = None, cancel_token=None) -> dict:
     user_prompt = instruction
     if verbatim_user_request and verbatim_user_request.strip() not in instruction:
         user_prompt += (
@@ -500,11 +528,14 @@ def _run_js_analysis_subagent_impl(instruction: str, verbatim_user_request: str 
             f"considera questo come riferimento primario:\n\"{verbatim_user_request}\"]"
         )
 
+    _prompt = system_prompt or (_SYSTEM_PROMPT if not mass_mode else MASS_ANALYSIS_SYSTEM_PROMPT)
     messages: list[dict] = [
-        {"role": "system", "content": _SYSTEM_PROMPT},
+        {"role": "system", "content": _prompt},
         {"role": "user", "content": user_prompt},
     ]
     collected_capability_candidates: list[dict] = []
+    mass_findings: list[dict] = []
+    mass_retry_done = False
 
     memo_key = _analysis_memo_key(instruction, verbatim_user_request)
     cached_result = store.get_analysis_memo("js_analysis", memo_key)
@@ -540,6 +571,9 @@ def _run_js_analysis_subagent_impl(instruction: str, verbatim_user_request: str 
     )
 
     for iteration in range(settings.js_analysis_max_iterations):
+        if cancel_token is not None and getattr(cancel_token, "is_set", lambda: False)():
+            emit_event({"kind": "subagent_done", "agent": "js_analysis", "status": "stopped", "detail": "cancelled"})
+            return {"status": "stopped", "capability_candidates": collected_capability_candidates, "findings": mass_findings}
         emit_event(
             {
                 "kind": "subagent_progress",

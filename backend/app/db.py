@@ -24,7 +24,7 @@ except ImportError:
 
 logger = logging.getLogger("hackfred.db")
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 _BUSY_TIMEOUT_MS = 5000
 
@@ -504,6 +504,13 @@ _MIGRATION_007 = [
     "ALTER TABLE mass_analysis_runs ADD COLUMN files_json TEXT NOT NULL DEFAULT '[]'",
 ]
 
+_MIGRATION_008 = [
+    "ALTER TABLE mass_analysis_runs ADD COLUMN file_results_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE mass_analysis_runs ADD COLUMN final_report TEXT",
+    "ALTER TABLE mass_analysis_runs ADD COLUMN final_report_generated_at REAL",
+    "ALTER TABLE mass_analysis_runs ADD COLUMN final_report_partial INTEGER NOT NULL DEFAULT 0",
+]
+
 MIGRATIONS: list[tuple[int, str, list[str]]] = [
     (1, "initial_schema_full_store_entities", _MIGRATION_001),
     (2, "read_path_indexes_and_projection_columns", _MIGRATION_002),
@@ -512,6 +519,7 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     (5, "test_batch_candidate_subject_node", _MIGRATION_005),
     (6, "mass_analysis_runs", _MIGRATION_006),
     (7, "mass_analysis_runs_files", _MIGRATION_007),
+    (8, "mass_analysis_runs_results_report", _MIGRATION_008),
 ]
 
 

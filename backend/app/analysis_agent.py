@@ -248,14 +248,42 @@ def _dispatch_analysis_tool_call(tool_name: str, args: dict) -> dict:
     return result
 
 
-def run_analysis_subagent(instruction: str, verbatim_user_request: str | None = None) -> dict:
+MASS_ANALYSIS_SYSTEM_PROMPT = """\\
+Sei un sub-agente in MODALITA' MASS ANALYSIS. Analizzi UN SINGOLO file/dump HTTP.
+NON scrivere un report. NON scrivere introduzioni, conclusioni, executive summary.
+Restituisci SOLO un oggetto JSON valido con questa struttura:
+{
+  "file": "<nome file>",
+  "summary": "<sintesi tecnica breve, max 3 frasi>",
+  "findings": [
+    {
+      "severity": "critical|high|medium|low|info",
+      "title": "<titolo breve>",
+      "capability_type": "<CapabilityType o null>",
+      "target": "<endpoint/url>",
+      "location": "<file/riga/snippet>",
+      "evidence": "<frammento letterale>",
+      "impact": "<impatto>",
+      "remediation": "<fix suggerito>",
+      "notes": "<punti da approfondire>",
+      "confidence": 1-5
+    }
+  ]
+}
+Se non ci sono finding, findings = [].
+Prima di concludere chiama report_capability_nodes con i nodi strutturati (capability_type non null).
+NON produrre prosa libera. Il report finale verrà generato a fine analisi da un altro passaggio.
+"""
+
+
+def run_analysis_subagent(instruction: str, verbatim_user_request: str | None = None, *, mass_mode: bool = False, system_prompt: str | None = None, cancel_token=None) -> dict:
     from . import judge_pool
 
     with judge_pool.subagent_20b_phase():
-        return _run_analysis_subagent_impl(instruction, verbatim_user_request)
+        return _run_analysis_subagent_impl(instruction, verbatim_user_request, mass_mode=mass_mode, system_prompt=system_prompt, cancel_token=cancel_token)
 
 
-def _run_analysis_subagent_impl(instruction: str, verbatim_user_request: str | None = None) -> dict:
+def _run_analysis_subagent_impl(instruction: str, verbatim_user_request: str | None = None, *, mass_mode: bool = False, system_prompt: str | None = None, cancel_token=None) -> dict:
     user_prompt = instruction
     if verbatim_user_request and verbatim_user_request.strip() not in instruction:
         user_prompt += (
@@ -265,11 +293,16 @@ def _run_analysis_subagent_impl(instruction: str, verbatim_user_request: str | N
             f"specifici), considera questo come riferimento primario:\n\"{verbatim_user_request}\"]"
         )
 
+    _prompt = system_prompt or (_SYSTEM_PROMPT if not mass_mode else MASS_ANALYSIS_SYSTEM_PROMPT)
     messages: list[dict] = [
-        {"role": "system", "content": _SYSTEM_PROMPT},
+        {"role": "system", "content": _prompt},
         {"role": "user", "content": user_prompt},
     ]
     collected_nodes: list[dict] = []
+    mass_findings: list[dict] = []
+    mass_retry_done = False
+    mass_result_valid = False
+    mass_summary = ""
 
     emit_event(
         {
@@ -281,6 +314,9 @@ def _run_analysis_subagent_impl(instruction: str, verbatim_user_request: str | N
     )
 
     for iteration in range(settings.analysis_max_iterations):
+        if cancel_token is not None and getattr(cancel_token, "is_set", lambda: False)():
+            emit_event({"kind": "subagent_done", "agent": "http_analysis", "status": "stopped", "detail": "cancelled"})
+            return {"status": "stopped", "capability_nodes": collected_nodes, "findings": mass_findings}
         emit_event(
             {
                 "kind": "subagent_progress",
@@ -374,6 +410,58 @@ def _run_analysis_subagent_impl(instruction: str, verbatim_user_request: str | N
             continue
 
         summary = msg.content or ""
+        if mass_mode:
+            parsed = None
+            try:
+                parsed = json.loads(summary)
+            except Exception:  # noqa: BLE001
+                parsed = None
+            if isinstance(parsed, dict) and isinstance(parsed.get("findings"), list):
+                mass_findings = parsed.get("findings") or []
+                mass_summary = parsed.get("summary") or summary
+                mass_result_valid = True
+            else:
+                mass_summary = summary
+                if not mass_retry_done:
+                    mass_retry_done = True
+                    messages.append({"role": "assistant", "content": summary})
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": "Output non valido: restituisci SOLO un oggetto JSON con chiave findings (lista). Riprova una volta.",
+                        }
+                    )
+                    continue
+                emit_event(
+                    {
+                        "kind": "subagent_done",
+                        "agent": "http_analysis",
+                        "status": "error",
+                        "detail": "output non valido",
+                    }
+                )
+                return {
+                    "status": "error",
+                    "summary": summary,
+                    "capability_nodes": collected_nodes,
+                    "findings": mass_findings,
+                    "error": "output non valido",
+                }
+            emit_event(
+                {
+                    "kind": "subagent_done",
+                    "agent": "http_analysis",
+                    "status": "done",
+                    "detail": (mass_summary or "")[:300],
+                }
+            )
+            return {
+                "status": "done",
+                "summary": mass_summary or summary,
+                "capability_nodes": collected_nodes,
+                "findings": mass_findings,
+            }
+
         emit_event(
             {
                 "kind": "subagent_done",
